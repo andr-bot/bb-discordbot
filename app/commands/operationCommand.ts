@@ -43,6 +43,9 @@ namespace Commands.Operation {
 				this.operations = this.db.addCollection<OperationEntry>("operations");
 			}
 
+			this.operations.ensureIndex("name");
+			this.operations.ensureIndex("startDate");
+
 			this.operations.on("error", (err: Error) => {
 				this.log.error(err, `Error on LokiCollection: ${this.operations.name}`);
 			});
