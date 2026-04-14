@@ -75,10 +75,17 @@ namespace Commands.Operation {
 		execute(context: MessageContext): void {
 			let [cmd, ...params] = context.args;
 
+			if (!cmd) {
+				context.reply("Usage: op <start|stop>. Example: `op start ChokePoint`");
+				return;
+			}
+
 			if (cmd === "start") {
 				this.start(context, params);
 			} else if (cmd === "stop") {
 				this.stop(context, params);
+			} else {
+				context.reply(`Unknown subcommand '${cmd}'. Available subcommands: start, stop`);
 			}
 		}
 
@@ -88,22 +95,40 @@ namespace Commands.Operation {
 				return;
 			}
 
-			let opName = Operations.getOperation(params.shift());
+			let rawName = params.shift();
+
+			if (!rawName) {
+				context.reply("Please provide an operation name. Example: `op start ChokePoint`");
+				return;
+			}
+
+			let opName = Operations.getOperation(rawName);
 
 			if (!opName) {
-				context.reply("Operation name not recognized");
+				context.reply(`Operation name '${rawName}' not recognized. Use a valid operation name or alias`);
 				return;
 			}
 
 			let restParams = params.join(" ");
 
 			let startTimeOffset = parse(restParams);
+
+			if (restParams.length > 0 && (isNaN(startTimeOffset) || startTimeOffset === 0)) {
+				context.reply(`Could not parse time offset '${restParams}'. Use a duration like '2h 30m' or '2h 30m ago'`);
+				return;
+			}
+
 			if (startTimeOffset > 0) {
 				if (restParams.includes("ago")) {
 					startTimeOffset = -startTimeOffset;
 				} else {
 					startTimeOffset = -(operationDuration.asMilliseconds() - startTimeOffset);
 				}
+			}
+
+			if (startTimeOffset > 0) {
+				context.reply("The specified time remaining exceeds the operation duration. Please provide a shorter duration");
+				return;
 			}
 
 			this.currentOperation = new OperationEntry({
@@ -118,10 +143,13 @@ namespace Commands.Operation {
 		}
 
 		private stop(context: MessageContext, params: string[]): void {
-			if (this.currentOperation) {
-				context.sendMessage(`operation stopped - ${this.currentOperation.name}`);
-				this.currentOperation = null;
+			if (!this.currentOperation) {
+				context.reply("No operation is currently in progress");
+				return;
 			}
+
+			context.sendMessage(`operation stopped - ${this.currentOperation.name}`);
+			this.currentOperation = null;
 		}
 	}
 }
